@@ -445,6 +445,14 @@ static int emit(FileSink *s, const uint8_t *p, size_t n) {
   s->used += n;
   return 1;
 }
+
+/* 仅在按原始长度完成有界读取后用于输入。严格解析和输出校验仍要求 trailer 位于末尾。 */
+static int parse_input(const uint8_t *data, size_t size, Gif *gif) {
+  while (size && data[size - 1] == 0)
+    --size;
+  return parse(data, size, gif);
+}
+
 static int transcode(const char *input, const char *output_path,
                      size_t budget) {
   size_t size = 0;
@@ -452,7 +460,7 @@ static int transcode(const char *input, const char *output_path,
   if (!data)
     return 1;
   Gif gif;
-  if (!parse(data, size, &gif)) {
+  if (!parse_input(data, size, &gif)) {
     free(data);
     return 1;
   }
@@ -593,22 +601,24 @@ invalid:
   return NULL;
 }
 static napi_value validate_file(napi_env env, napi_callback_info info) {
-  size_t argc = 3, size = 0;
-  napi_value args[3];
+  size_t argc = 4, size = 0;
+  napi_value args[4];
   char path[4096];
   uint32_t budget;
-  bool strict = true;
+  bool strict = true, allow_padding = false;
   if (napi_get_cb_info(env, info, &argc, args, NULL, NULL) != napi_ok ||
       argc < 2 || !path_arg(env, args[0], path) ||
       !budget_arg(env, args[1], &budget))
     goto invalid;
   if (argc > 2 && napi_get_value_bool(env, args[2], &strict) != napi_ok)
     goto invalid;
+  if (argc > 3 && napi_get_value_bool(env, args[3], &allow_padding) != napi_ok)
+    goto invalid;
   uint8_t *data = load(path, budget, &size);
   if (!data)
     goto invalid;
   Gif gif;
-  int ok = parse(data, size, &gif);
+  int ok = allow_padding ? parse_input(data, size, &gif) : parse(data, size, &gif);
   if (ok && strict)
     for (unsigned i = 0; i < gif.count; i++)
       if (!decode(&gif.frames[i], NULL)) {

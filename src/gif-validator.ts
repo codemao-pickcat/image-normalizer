@@ -25,6 +25,20 @@ export type GifValidationOptions = {
   maxBytes?: number;
 };
 
+/** 上传预检仅移除完整 GIF 后的连续零填充。返回共享原内存的视图，仍需交给清洗器重编码。 */
+export function prepareGifInput(
+  source: Uint8Array,
+  options: GifValidationOptions = {},
+): { bytes: Uint8Array; dimensions: GifDimensions } {
+  // 在扫描前按原文件计量。严格解析前缀，不能把压缩数据中的 0x3b 当成 trailer。
+  if (source.byteLength > (options.maxBytes ?? DEFAULT_MAX_BYTES))
+    throw imageTooLarge();
+  let end = source.byteLength;
+  while (end > 0 && source[end - 1] === 0) end--;
+  const bytes = source.subarray(0, end);
+  return { bytes, dimensions: assertValidGif(bytes, options) };
+}
+
 /** 有界容器检查；validateCompression 仅由子进程开启，补足 native 对不完整压缩帧的容忍。 */
 export function assertValidGif(
   bytes: Uint8Array,
@@ -154,6 +168,21 @@ export async function assertValidGifFile(
   path: string,
   options: GifValidationOptions = {},
 ): Promise<GifDimensions> {
+  return assertValidGif(await readGifFile(path, options), options);
+}
+
+/** 仅用于清洗输入。输出必须继续使用严格的 assertValidGifFile。 */
+export async function inspectGifInputFile(
+  path: string,
+  options: GifValidationOptions,
+): Promise<GifDimensions> {
+  return prepareGifInput(await readGifFile(path, options), options).dimensions;
+}
+
+async function readGifFile(
+  path: string,
+  options: GifValidationOptions,
+): Promise<Buffer> {
   const entry = await lstat(path);
   if (!entry.isFile() || entry.isSymbolicLink()) throw invalidGif("MALFORMED");
   const file = await open(path, "r");
@@ -176,7 +205,7 @@ export async function assertValidGifFile(
     }
     if ((await file.stat()).size !== bytes.length)
       throw invalidGif("MALFORMED");
-    return assertValidGif(bytes, options);
+    return bytes;
   } finally {
     await file.close();
   }

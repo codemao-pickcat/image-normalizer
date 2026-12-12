@@ -38,6 +38,7 @@ export {
 export {
   assertValidGif,
   assertValidGifFile,
+  prepareGifInput,
   sameGifDimensions,
   type GifDimensions,
   type GifValidationOptions,

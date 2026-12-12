@@ -24,7 +24,7 @@ it("无 native 时大小图均保持 Sharp 路径及完整压缩校验和输出�
       const bytes = await encodedGif({ width, height: width });
       const inputPath = join(root, `input-${width}.gif`),
         outputPath = join(root, `output-${width}.gif`);
-      await writeFile(inputPath, bytes);
+      await writeFile(inputPath, Buffer.concat([bytes, Buffer.alloc(335)]));
       const input = {
         inputPath,
         outputPath,
@@ -45,7 +45,7 @@ it("无 native 时大小图均保持 Sharp 路径及完整压缩校验和输出�
         }),
       ).toBe("TOO_LARGE");
       const bad = gifContainer(width, width);
-      await writeFile(inputPath, bad);
+      await writeFile(inputPath, Buffer.concat([bad, Buffer.alloc(335)]));
       expect(
         await normalizeGif({
           ...input,

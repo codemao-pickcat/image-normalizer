@@ -9,7 +9,7 @@
 要求 Node.js 24 或更高版本。公开包发布到 npmjs，安装无需登录、令牌或项目级 registry 配置：
 
 ```sh
-npm install --save-exact @pickcat/image-normalizer@0.1.4
+npm install --save-exact @pickcat/image-normalizer@0.1.5
 ```
 
 Linux/macOS 安装时编译内置 Node-API GIF 扩展，需要 C11 编译器与当前 Node.js 头文件。Debian/Ubuntu 构建镜像安装 `build-essential`；找不到头文件时设置 `NODE_INCLUDE_DIR`。运行镜像只需复制安装完成的依赖，无需编译器。Windows 使用 Sharp GIF 路径。支持平台上 native 编译或加载失败会直接失败，不静默降级。
@@ -47,6 +47,10 @@ await normalizer.stop();
 ```
 
 `format: "gif"` 返回 GIF，另含 `frames`、`delay`（毫秒）及 `loop`（总播放次数，0 为无限）。`start()` 是可选预热，`normalize()` 也可按需启动 worker。
+
+GIF 清洗允许完整结束标记后存在纯零填充，仍按原文件大小检查输入预算，源文件保持不变。其他尾随内容、缺失结束标记或损坏的压缩数据均会被拒绝。
+
+上传前需要检查帧数或获取去填充的原图时，可调用 `const { bytes, dimensions } = prepareGifInput(source, { maxBytes })`。选项与 `assertValidGif` 一致。`bytes` 与原始输入共享内存，仅完成预检，对外提供图片时应使用重编码结果。`assertValidGif`、`assertValidGifFile` 和帧解码器仍要求结束标记之后没有任何字节。
 
 路径只能由服务端生成，输入和输出置于调用方独占的临时目录；调用方负责接收文件、控制并发上传及清理临时文件。输出路径必须不存在。失败时可能有部分输出，调用方必须丢弃；Promise 完成后该任务已停止写入，才可清理。不要将 HTTP 输入直接当文件路径。
 

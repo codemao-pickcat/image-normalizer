@@ -1,6 +1,6 @@
 {
   "name": "@pickcat/image-normalizer",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Bounded WebP and GIF sanitization in isolated Node.js worker processes",
   "type": "module",
   "license": "MIT",
