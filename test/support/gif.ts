@@ -35,6 +35,17 @@ export async function encodedGif(
     .toBuffer();
 }
 
+/** 在末帧与 trailer 之间插入合法注释，覆盖 libvips 对注释后补零的解析差异。 */
+export function withGifComment(gif: Buffer): Buffer {
+  const comment = Buffer.from("trailing-comment");
+  return Buffer.concat([
+    gif.subarray(0, -1),
+    Buffer.from([0x21, 0xfe, comment.length]),
+    comment,
+    Buffer.from([0, 0x3b]),
+  ]);
+}
+
 /** 构建完整容器边界的声明样本；只有 1×1 时压缩像素完整，其余用于预检资源上限。 */
 export function gifContainer(width = 1, height = 1, frames = 1): Buffer {
   const size = Buffer.alloc(4);

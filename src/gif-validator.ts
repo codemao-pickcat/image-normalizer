@@ -33,10 +33,14 @@ export function prepareGifInput(
   // 在扫描前按原文件计量。严格解析前缀，不能把压缩数据中的 0x3b 当成 trailer。
   if (source.byteLength > (options.maxBytes ?? DEFAULT_MAX_BYTES))
     throw imageTooLarge();
+  const bytes = source.subarray(0, gifInputEnd(source));
+  return { bytes, dimensions: assertValidGif(bytes, options) };
+}
+
+function gifInputEnd(source: Uint8Array): number {
   let end = source.byteLength;
   while (end > 0 && source[end - 1] === 0) end--;
-  const bytes = source.subarray(0, end);
-  return { bytes, dimensions: assertValidGif(bytes, options) };
+  return end;
 }
 
 /** 有界容器检查；validateCompression 仅由子进程开启，补足 native 对不完整压缩帧的容忍。 */
@@ -171,12 +175,13 @@ export async function assertValidGifFile(
   return assertValidGif(await readGifFile(path, options), options);
 }
 
-/** 仅用于清洗输入。输出必须继续使用严格的 assertValidGifFile。 */
-export async function inspectGifInputFile(
+/** 按原始长度有界读取输入，去掉末尾连续零。调用方仍须对返回的同一视图做完整容器校验。 */
+export async function readGifInputFile(
   path: string,
-  options: GifValidationOptions,
-): Promise<GifDimensions> {
-  return prepareGifInput(await readGifFile(path, options), options).dimensions;
+  maxBytes: number,
+): Promise<Buffer> {
+  const source = await readGifFile(path, { maxBytes });
+  return source.subarray(0, gifInputEnd(source));
 }
 
 async function readGifFile(

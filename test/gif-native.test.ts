@@ -114,16 +114,13 @@ describe.skipIf(!available)("bounded native GIF codec", () => {
     },
   );
 
-  it("输入兼容零填充但不放宽原始字节预算或严格校验", async () => {
+  it("索引转码输入兼容零填充，文件和内存校验器仍然严格", async () => {
     const good = gifContainer();
     const padded = Buffer.concat([good, Buffer.alloc(335)]);
     const { input, output } = await files(padded);
     expect(() => validate(padded)).toThrow();
     expect(() => validateFile(input, padded.length)).toThrow();
-    expect(() => validateFile(input, good.length, true, true)).toThrow();
-    expect(validateFile(input, padded.length, true, true)).toEqual(
-      validate(good),
-    );
+    expect(() => validateFile(input, good.length)).toThrow();
     expect(transcode(input, output, 20_000_000)).toBe(0);
     expect(validateFile(output, 20_000_000)).toEqual(validate(good));
   });
@@ -138,7 +135,7 @@ describe.skipIf(!available)("bounded native GIF codec", () => {
       Buffer.concat([gifContainer(20, 20), Buffer.alloc(335)]),
     ]) {
       const { input, output } = await files(bad);
-      expect(() => validateFile(input, 20_000_000, true, true)).toThrow();
+      expect(() => validateFile(input, 20_000_000)).toThrow();
       expect(transcode(input, output, 20_000_000)).toBe(1);
       expect(() => validate(bad)).toThrow();
     }
