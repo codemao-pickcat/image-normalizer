@@ -16,9 +16,10 @@ export function transcode(
 ): 0 | 1 | 3;
 /** 完整容器校验，strict 时追加 LZW 字典及像素数量校验；失败抛出固定错误。 */
 export function validate(bytes: Buffer, strict?: boolean): GifMetadata;
-/** 有界读取普通文件并校验，不追随符号链接；maxBytes 不得超过 20,000,000。 */
+/** 按原始大小有界读取普通文件，不追随符号链接。仅清洗输入允许 trailer 后的纯零填充。 */
 export function validateFile(
   path: string,
   maxBytes: number,
   strict?: boolean,
+  allowTrailingZeroPadding?: boolean,
 ): GifMetadata;

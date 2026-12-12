@@ -13,6 +13,7 @@ import type { GifNormalizationInput } from "./gif-normalizer.js";
 import type { ImageNormalizerResult } from "./image-normalizer-protocol.js";
 import {
   assertValidGifFile,
+  inspectGifInputFile,
   GIF_MAX_PIXELS,
   sameGifDimensions,
   type GifDimensions,
@@ -31,8 +32,8 @@ export async function normalizeGif(
       throw new Error("Invalid output budget");
     // 在展开索引前复核完整容器和资源预算；LZW 严格校验与实际解码融合，避免重复扫描。
     const dimensions = nativeAvailable
-      ? validateFile(input.inputPath, MAX_PROCESSING_BYTES, false)
-      : await assertValidGifFile(input.inputPath, {
+      ? validateFile(input.inputPath, MAX_PROCESSING_BYTES, false, true)
+      : await inspectGifInputFile(input.inputPath, {
           maxBytes: MAX_PROCESSING_BYTES,
           validateCompression: true,
         });
@@ -44,7 +45,7 @@ export async function normalizeGif(
       dimensions.width * dimensions.height * dimensions.frames > 65_536;
     if (nativeAvailable && !indexed) {
       // Sharp 容忍部分不完整压缩流，小图路径继续保留独立的完整 LZW 校验。
-      await assertValidGifFile(input.inputPath, {
+      await inspectGifInputFile(input.inputPath, {
         maxBytes: MAX_PROCESSING_BYTES,
         validateCompression: true,
       });

@@ -5,7 +5,7 @@ import {
 import { WebpNormalizer, type NormalizedWebp } from "./webp-normalizer.js";
 import { GifNormalizer, type NormalizedGif } from "./gif-normalizer.js";
 import { assertDecodableStaticWebpFile } from "./webp-validator.js";
-import { assertValidGifFile } from "./gif-validator.js";
+import { inspectGifInputFile } from "./gif-validator.js";
 import { MAX_PROCESSING_BYTES } from "./limits.js";
 import { validateInputFile } from "./input-file.js";
 import { ImageNormalizationError } from "./errors.js";
@@ -78,7 +78,7 @@ export class ImageNormalizer {
       };
     }
     if (input.format === "gif") {
-      const dimensions = await assertValidGifFile(input.inputPath, {
+      const dimensions = await inspectGifInputFile(input.inputPath, {
         maxBytes: MAX_PROCESSING_BYTES,
       });
       const result = await this.gif.normalize({ ...input, dimensions });
