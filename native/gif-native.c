@@ -601,24 +601,22 @@ invalid:
   return NULL;
 }
 static napi_value validate_file(napi_env env, napi_callback_info info) {
-  size_t argc = 4, size = 0;
-  napi_value args[4];
+  size_t argc = 3, size = 0;
+  napi_value args[3];
   char path[4096];
   uint32_t budget;
-  bool strict = true, allow_padding = false;
+  bool strict = true;
   if (napi_get_cb_info(env, info, &argc, args, NULL, NULL) != napi_ok ||
       argc < 2 || !path_arg(env, args[0], path) ||
       !budget_arg(env, args[1], &budget))
     goto invalid;
   if (argc > 2 && napi_get_value_bool(env, args[2], &strict) != napi_ok)
     goto invalid;
-  if (argc > 3 && napi_get_value_bool(env, args[3], &allow_padding) != napi_ok)
-    goto invalid;
   uint8_t *data = load(path, budget, &size);
   if (!data)
     goto invalid;
   Gif gif;
-  int ok = allow_padding ? parse_input(data, size, &gif) : parse(data, size, &gif);
+  int ok = parse(data, size, &gif);
   if (ok && strict)
     for (unsigned i = 0; i < gif.count; i++)
       if (!decode(&gif.frames[i], NULL)) {

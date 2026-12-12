@@ -5,6 +5,7 @@ import { pipeline } from "node:stream/promises";
 import {
   available as nativeAvailable,
   transcode,
+  validate,
   validateFile,
 } from "../native/index.cjs";
 import sharp, { type Metadata } from "sharp";
@@ -13,7 +14,8 @@ import type { GifNormalizationInput } from "./gif-normalizer.js";
 import type { ImageNormalizerResult } from "./image-normalizer-protocol.js";
 import {
   assertValidGifFile,
-  inspectGifInputFile,
+  assertValidGif,
+  readGifInputFile,
   GIF_MAX_PIXELS,
   sameGifDimensions,
   type GifDimensions,
@@ -31,9 +33,10 @@ export async function normalizeGif(
     if (!Number.isSafeInteger(maxBytes) || maxBytes < 1)
       throw new Error("Invalid output budget");
     // 在展开索引前复核完整容器和资源预算；LZW 严格校验与实际解码融合，避免重复扫描。
+    const bytes = await readGifInputFile(input.inputPath, MAX_PROCESSING_BYTES);
     const dimensions = nativeAvailable
-      ? validateFile(input.inputPath, MAX_PROCESSING_BYTES, false, true)
-      : await inspectGifInputFile(input.inputPath, {
+      ? validate(bytes, false)
+      : assertValidGif(bytes, {
           maxBytes: MAX_PROCESSING_BYTES,
           validateCompression: true,
         });
@@ -45,12 +48,13 @@ export async function normalizeGif(
       dimensions.width * dimensions.height * dimensions.frames > 65_536;
     if (nativeAvailable && !indexed) {
       // Sharp 容忍部分不完整压缩流，小图路径继续保留独立的完整 LZW 校验。
-      await inspectGifInputFile(input.inputPath, {
+      assertValidGif(bytes, {
         maxBytes: MAX_PROCESSING_BYTES,
         validateCompression: true,
       });
     }
-    const image = sharp(input.inputPath, {
+    // 末帧注释与尾部补零同时存在时，libvips 会把填充误读为帧。元数据检查和编码都只读已验证的视图。
+    const image = sharp(bytes, {
       failOn: "warning",
       limitInputPixels: GIF_MAX_PIXELS,
       sequentialRead: true,

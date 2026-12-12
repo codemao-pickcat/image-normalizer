@@ -17,7 +17,7 @@ import {
   assertValidGifFile,
   prepareGifInput,
 } from "../src/index.js";
-import { encodedGif, gifContainer } from "./support/gif.js";
+import { encodedGif, gifContainer, withGifComment } from "./support/gif.js";
 import { encodedWebp } from "./support/webp.js";
 
 const contexts: { directory: string; normalizer: ImageNormalizer }[] = [];
@@ -63,15 +63,18 @@ it("预检只接受完整 GIF 后的零填充，原始字节预算和压缩校�
 });
 
 it.each([
-  [4, 335],
-  [300, 3597],
+  [4, 335, false],
+  [300, 3597, false],
+  [4, 3597, true],
+  [300, 335, true],
 ])(
-  "边长 %i 的 GIF 尾部补 %i 个零仍得到相同清洗结果",
-  async (width, padding) => {
+  "边长 %i 的 GIF 尾部补 %i 个零仍得到相同清洗结果（末帧后注释 %s）",
+  async (width, padding, comment) => {
     const { normalizer, directory } = await context();
     const inputPath = join(directory, "input.gif");
     const outputPath = join(directory, "output.gif");
-    const gif = await encodedGif({ width, height: width });
+    const original = await encodedGif({ width, height: width });
+    const gif = comment ? withGifComment(original) : original;
     await writeFile(inputPath, gif);
     const clean = await normalizer.normalize({
       inputPath,
@@ -87,6 +90,11 @@ it.each([
       format: "gif",
     });
     expect(result.sha256).toBe(clean.sha256);
+    expect(
+      (await readFile(result.outputPath)).includes(
+        Buffer.from("trailing-comment"),
+      ),
+    ).toBe(false);
     expect(
       await assertValidGifFile(result.outputPath, {
         validateCompression: true,
